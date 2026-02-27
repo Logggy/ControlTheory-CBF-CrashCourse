@@ -287,10 +287,34 @@ Figure 3 turns local-validity intuition into a measurable trend.
 Panel-specific purpose:
 - Panel 1: time evolution of $|x_{nl}-x_{lin}|$ (when mismatch appears and how it evolves).
 - Panel 2: summary curve of max mismatch vs $|x_0|$ (how approximation quality degrades with distance from expansion point).
+- Panel 3: state-domain map of $\dot{V}_{nl}(x)$ and $\dot{V}_{lin}(x)$ with local-certification boundaries.
+  This panel ties mismatch growth back to where nonlinear derivative terms alter sign/magnitude relative to linearized expectations.
 
 Interpretation:
 increasing error with $|x_0|$ is expected for first-order models.
 This figure quantifies that dependence and calibrates where linearized reasoning is reliable in practice.
+
+## Assumptions Behind the Chapter's Stability Claims
+
+Claims in this chapter are local and model-dependent unless explicitly upgraded.
+You should always check:
+
+1. equilibrium is correctly defined and matched to model/controller pair,
+2. candidate $V$ is positive definite on claimed domain,
+3. derivative sign condition is evaluated on the same claimed domain,
+4. linearization is evaluated near the expansion point,
+5. numerical differentiation artifacts are not misinterpreted as theorem violations.
+
+This separation of assumptions prevents scope creep from local evidence to global claims.
+
+## Practical Verification Checklist
+
+Before moving to Chapter 6, confirm:
+
+1. you can compute $\dot{V}$ exactly from $V$ and $f(x)$,
+2. you can classify claim type (Lyapunov/asymptotic/exponential) from inequalities,
+3. you can distinguish theorem evidence from simulation consistency checks,
+4. you can explain why linearization quality and stability proof quality are related but different questions.
 
 ## Common Misreadings to Avoid
 

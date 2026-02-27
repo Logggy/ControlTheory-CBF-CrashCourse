@@ -326,6 +326,27 @@ A nice plot can still hide wrong signs, wrong units, or unstable behavior outsid
 3. "One run is enough."
 Robust understanding requires regime changes, edge cases, and parameter sensitivity checks.
 
+## Assumptions Checklist for Chapter 1 Claims
+
+The chapter's interpretations rely on specific assumptions:
+
+1. The model is linear in state and input over the tested regime.
+2. Coefficients $a,b$ are constant within each interval.
+3. Input is piecewise constant with known switching time.
+4. Numerical step size is small enough for Euler simulation to track closed-form behavior.
+
+If any assumption changes (time-varying coefficients, nonlinear terms, noisy measurements), the same derivations do not transfer unchanged.
+
+## What to Verify Before Moving Forward
+
+Use this chapter as a mastery checkpoint:
+
+1. You can derive equilibrium for any constant input level.
+2. You can predict slope sign from $\dot{x}=ax+bu$ before plotting.
+3. You can derive and explain $x(t)=x^*+(x(t_0)-x^*)e^{a(t-t_0)}$.
+4. You can explain why piecewise input requires continuity at switch.
+5. You can justify when simulation is acting as numerical confirmation versus when analytic proof is needed.
+
 ## Bridge to Chapter 2
 
 Chapter 2 extends this exact logic to vector state-space form.

@@ -1,175 +1,235 @@
-# Chapter 4 Deep Dive: PID Error Handling Under Saturation and Integral Memory Effects
+# Chapter 4 Deep Dive: PID Error Handling Under Saturation, Integral Memory, and Anti-Windup Logic
 
-## Why This Chapter Exists
+## Why This Chapter Matters
 
-PID is often taught as a formula and tuned heuristically.
-This chapter instead treats PID as an error-handling mechanism inside a constrained actuator loop.
+PID is often taught as a memorized formula. This chapter reframes PID as a mechanistic error-dynamics design under physical limits.
 
-The core claims are:
+Core thesis:
 
-- tracking quality is fundamentally an **error-dynamics** question,
-- integral memory is powerful for bias rejection but can create windup when limits are active,
-- saturation changes the closed-loop dynamics and must be analyzed explicitly.
+- proportional action reacts to present error,
+- integral action stores past error to cancel constant bias,
+- saturation changes effective dynamics,
+- unmanaged integral memory under saturation causes windup,
+- anti-windup modifies memory update logic to recover practical behavior.
 
-## The Central Signal Is Error, Not State Alone
+This chapter is the first explicit constrained-control chapter in the course.
 
-With constant reference $x_{ref}$, define
+## Learning Goals
 
-$$
-e(t)=x(t)-x_{ref}.
-$$
+By the end of this chapter, you should be able to:
 
-For plant
+1. Derive error dynamics for P and PI control with constant bias disturbance.
+2. Explain why P control has nonzero steady-state error under constant bias.
+3. Explain how PI eliminates ideal steady-state error in unsaturated conditions.
+4. Define saturation residual and explain its role in modified dynamics.
+5. Explain windup mechanism step by step.
+6. Interpret anti-windup gating signals and resulting performance tradeoffs.
 
-$$
-\dot{x}=a x + b u_{sat} + d_{bias},
-$$
+## Model and Notation
 
-error dynamics become
-
-$$
-\dot{e}=a e + (a x_{ref}+d_{bias}) + b u_{sat}.
-$$
-
-This form isolates the control problem clearly:
-
-- the term $(a x_{ref}+d_{bias})$ is a constant bias load,
-- control must create a balancing action through $u_{sat}$.
-
-## P-Only Handling: Fast Reaction, Limited Bias Rejection
-
-For P-only command $u=-k_p e$ (ignoring saturation for theory check),
+Plant:
 
 $$
-\dot{e}=(a-bk_p)e + (a x_{ref}+d_{bias}).
+\dot{x}=ax+bu_{sat}+d_{bias}.
 $$
 
-Steady-state error is
+Tracking error:
 
 $$
-e_{ss}^{(P)}=-\frac{a x_{ref}+d_{bias}}{a-bk_p}.
+e=x-x_{ref}.
 $$
 
-So under constant bias, P-only generally yields nonzero offset even if stable.
-That is not a tuning accident; it is structural for this disturbance model.
-
-## PI Handling: Error Memory for Bias Cancellation
-
-PI command is
+Error dynamics:
 
 $$
-u = -k_p e - k_i I,
-\qquad \dot{I}=e.
+\dot{e}=ae+(ax_{ref}+d_{bias})+bu_{sat}.
 $$
 
-Ignoring saturation, equilibrium satisfies
+The term
 
 $$
-\dot{e}=0,\ \dot{I}=0 \Rightarrow e^*=0,
-\qquad I^*=\frac{a x_{ref}+d_{bias}}{b k_i}.
+c_{bias}=ax_{ref}+d_{bias}
+$$
+
+is the constant load control must balance.
+
+## P Control Theory (Unsaturated Reference Analysis)
+
+Command law:
+
+$$
+u=-k_pe.
+$$
+
+If actuator is unsaturated so $u_{sat}=u$:
+
+$$
+\dot{e}=(a-bk_p)e+c_{bias}.
+$$
+
+Steady-state error:
+
+$$
+e_{ss}^{(P)}=-\frac{c_{bias}}{a-bk_p}.
 $$
 
 Interpretation:
-- proportional term handles immediate mismatch,
-- integral term adapts bias-canceling offset over time.
+P can reduce error magnitude by gain choice, but cannot generally force zero offset under constant bias unless special cancellation occurs.
 
-That is why PI is the standard next step after P when constant bias is present.
+## PI Control Theory (Unsaturated Reference Analysis)
 
-## Saturation as a Dynamics Modifier
+Command and memory dynamics:
 
-Actuator limits enforce
+$$
+u=-k_pe-k_iI,\qquad \dot{I}=e.
+$$
+
+At equilibrium (unsaturated ideal):
+
+$$
+\dot{e}=0,\ \dot{I}=0 \Rightarrow e^*=0,
+$$
+
+and
+
+$$
+I^*=\frac{c_{bias}}{bk_i}.
+$$
+
+Interpretation:
+Integral action adapts a constant offset command that cancels constant bias load, enabling zero steady-state error in ideal conditions.
+
+## Saturation as a Dynamics Modifier, Not a Cosmetic Limit
+
+Actuator clipping:
 
 $$
 u_{sat}=\mathrm{clip}(u,u_{min},u_{max}).
 $$
 
-Define saturation residual
+Define saturation residual:
 
 $$
 r_{sat}=u_{sat}-u.
 $$
 
-Then error dynamics can be written as
+Then error dynamics become:
 
 $$
-\dot{e}=a e + (a x_{ref}+d_{bias}) + b u + b r_{sat}.
+\dot{e}=ae+c_{bias}+bu+br_{sat}.
 $$
 
-So saturation contributes an additional nonlinear term $b r_{sat}$.
-When command is feasible, $r_{sat}=0$.
-When clipped, $r_{sat}\neq0$ and effective dynamics differ from nominal controller design.
+The $br_{sat}$ term is the key nonlinearity introduced by actuator limits.
 
-## Integral Memory and Windup Mechanism
+- if command is feasible, $r_{sat}=0$,
+- if command is clipped, $r_{sat}\neq0$ and effective closed-loop behavior differs from nominal design equations.
 
-Windup is a mechanism, not just a large integral value.
-The sequence is:
+## Windup Mechanism (Step-by-Step)
 
-1. command reaches actuator limit,
-2. integral state continues integrating error in a direction actuator cannot realize,
-3. unsaturated command drifts further from feasible region,
-4. recovery slows and effort can increase.
+Windup is a causal sequence:
 
-This chapter compares:
+1. command saturates,
+2. integral state continues integrating error as if command were realizable,
+3. unsaturated command drifts farther from feasible range,
+4. when state re-enters feasible region, recovery is delayed by stored integral excess.
 
-- `PI_naive`: integral always updates,
-- `PI_antiwindup`: integral updates conditionally when saturation is absent or when integration helps restore feasibility.
+This is why windup can increase overshoot, recovery time, and control burden even if final steady-state error eventually improves.
 
-That conditional rule makes integral memory more "plant-realizable" under limits.
+## Anti-Windup Logic Used in This Chapter
 
-## How to Read Chapter Figures
+The notebook implements conditional integration:
 
-### Figure 1: Tracking and Signed Error
+- integrate always in naive PI,
+- in anti-windup PI, integrate only when unsaturated or when integration direction helps bring command back into feasible range.
 
-Figure 1 answers outcome-level questions:
+This turns the integral state from unconditional accumulator into feasibility-aware memory.
 
-- who reduces steady-state error more,
-- how transient error behaves,
-- whether anti-windup preserves PI benefit without severe transient penalty.
+## How to Read the Figures
 
-### Figure 2: Effort + Integral + Saturation Activity
+### Figure 1: Tracking, Error, and Cumulative Error Burden
 
-Figure 2 answers mechanism-level questions:
+Now includes three channels:
 
-- how often each controller saturates,
-- how integral memory grows under each approach,
-- whether command burden is concentrated near limits.
+1. state tracking with theoretical P steady-state marker,
+2. signed error trajectories,
+3. cumulative absolute-error integral (IAE).
 
-### Figure 3: Command Decomposition and Saturation Residual
+Use this to compare not just endpoint accuracy but full-transient error burden.
 
-Figure 3 is the detailed internals view:
+### Figure 2: Saturation, Integral Memory, and Integrator Gating
 
-- unsaturated command vs applied command,
-- separate $u_P$ and $u_I$ contributions,
-- saturation residual trajectory,
-- integral-memory trajectory compared to ideal unsaturated PI equilibrium reference.
+Now includes four channels:
 
-This figure is where windup behavior becomes explicit rather than inferred.
+1. applied input with actuator limits,
+2. integral-memory trajectories,
+3. saturation flags,
+4. integrator-update enable flags.
 
-## Why Error Handling Must Be Multi-Metric
+This figure directly reveals anti-windup mechanism: where integral memory is intentionally paused.
 
-A single "best" metric is misleading in constrained control.
-This chapter reports:
+### Figure 3: Command Decomposition and Residual Dynamics
+
+Decomposes each PI variant into:
+
+- unsaturated command,
+- saturated command,
+- proportional component,
+- integral component,
+- saturation-active intervals,
+- residual and integral memory traces.
+
+This is the figure to diagnose whether memory growth is physically aligned with actuator feasibility.
+
+## Quantitative Metrics and Why They Are All Needed
+
+The chapter tracks:
 
 - steady-state and RMS error,
 - RMS control effort,
 - saturation fraction,
-- saturation residual magnitude,
-- maximum integral-memory magnitude.
+- residual magnitude statistics,
+- max integral-memory magnitude.
 
-These jointly capture accuracy, feasibility burden, and windup risk.
+No single metric is sufficient.
+A low final error can coexist with excessive saturation burden or large internal memory stress.
 
-## Common Misinterpretations to Avoid
+## Common Misunderstandings
 
 1. "PI always dominates P."
-PI can improve offset while worsening transient/effort under saturation if memory is unmanaged.
+Not under saturation without memory management.
 
-2. "If final error is small, design is done."
-You must also check saturation burden and control effort realism.
+2. "Saturation is implementation detail outside theory."
+False. Saturation changes dynamics through $r_{sat}$.
 
-3. "Saturation is an implementation detail outside theory."
-Saturation changes effective dynamics through $r_{sat}$ and must be part of analysis.
+3. "If anti-windup reduces integral quickly, it must hurt accuracy."
+Not necessarily; it can improve recovery and reduce infeasible-command burden.
+
+4. "Final error alone is the correct tuning objective."
+Incomplete for constrained systems; transient burden and feasibility behavior must be included.
+
+## Practical Tuning Workflow
+
+1. Tune $k_p$ for basic responsiveness without aggressive saturation.
+2. Introduce $k_i$ to reduce offset.
+3. Quantify saturation and residual burden.
+4. Add anti-windup and compare IAE, saturation fraction, and recovery quality.
+5. Re-check command realism and actuator duty-cycle implications.
+
+## Why This Chapter Matters for Later Constrained/Safety Control
+
+Saturation-residual language here is a precursor to later optimization-based constrained control (QP/CBF).
+In both cases, desired command and feasible command can differ.
+
+Understanding this mismatch and its dynamics is essential before moving to CLF-CBF-QP filters.
+
+## Verification Checklist
+
+1. Theory table aligns with trajectory tail behavior.
+2. P offset appears where predicted by error-dynamics formula.
+3. PI reduces offset but can increase saturation burden when naive.
+4. Anti-windup gating visibly changes integral update behavior.
+5. Residual and saturation metrics support figure-level interpretation.
 
 ## Bridge to Chapter 5
 
-Chapter 5 formalizes stability claims (Lyapunov and linearization limits).
-This chapter prepares that step by making closed-loop mechanisms explicit under non-ideal yet realistic constraints.
+With mechanism-level feedback behavior understood, Chapter 5 moves to theorem-level stability language using Lyapunov analysis and explicit limits of local linearization.

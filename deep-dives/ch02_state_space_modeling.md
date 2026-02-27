@@ -461,6 +461,33 @@ You must also report control effort and implementation feasibility.
 3. "Discrete simulation exactly represents continuous model."
 It is an approximation whose quality depends on $\Delta t$ and stiffness/coupling scales.
 
+## Assumptions and Units Discipline
+
+To keep interpretation rigorous, always state:
+
+1. whether model is continuous-time or discrete-time,
+2. whether matrices are time-varying or constant,
+3. what sampling period $\Delta t$ is used,
+4. what physical units each state and input carries.
+
+In this chapter's double-integrator interpretation:
+
+- position has length units,
+- velocity has length/time units,
+- input has length/time$^2$ units.
+
+Keeping units explicit helps detect scaling mistakes in feedback gains and discretization maps.
+
+## Verification Checklist Before Advancing
+
+You should be able to do all of the following without code execution:
+
+1. Write $A,B,C,D$ for the double integrator and explain each entry physically.
+2. Form $A_{cl}=A-BK$ and predict qualitative transient changes from pole movement.
+3. Define STM by IVP and state when matrix exponential form applies.
+4. Derive why $A^2=0$ implies $e^{A\Delta t}=I+A\Delta t$ for this specific model.
+5. Explain why sampled STM can match Euler simulation more closely than continuous STM sampled at grid points.
+
 ## Bridge Forward
 
 Next chapter asks a prerequisite question before any gain tuning:
